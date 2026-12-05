@@ -14,18 +14,29 @@ public class RegionKeys {
     private Entry[] buckets;
     private int size;
     private int dimension;
+    private int resizeCount;
+    private final double maxLoadFactor;
 
     public RegionKeys() {
-        this(3);
+        this(3, 0.75);
     }
 
     public RegionKeys(int initialDimension) {
+        this(initialDimension, 0.75);
+    }
+
+    public RegionKeys(int initialDimension, double maxLoadFactor) {
         if (initialDimension < 1) {
             throw new IllegalArgumentException("Dimensión inicial inválida: " + initialDimension);
+        }
+        if (maxLoadFactor <= 0.0) {
+            throw new IllegalArgumentException("Factor de carga inválido: " + maxLoadFactor);
         }
         this.dimension = initialDimension;
         this.buckets = new Entry[1 << dimension];
         this.size = 0;
+        this.resizeCount = 0;
+        this.maxLoadFactor = maxLoadFactor;
     }
 
     public boolean registerWindow(String key) {
@@ -34,6 +45,9 @@ public class RegionKeys {
         }
         if (contains(key)) {
             return false;
+        }
+        if (shouldGrow(size + 1)) {
+            growWindowIndex();
         }
         int idx = indexFor(key, buckets.length);
         buckets[idx] = new Entry(key, buckets[idx]);
@@ -84,6 +98,37 @@ public class RegionKeys {
 
     public int capacity() {
         return buckets.length;
+    }
+
+    public int resizeCount() {
+        return resizeCount;
+    }
+
+    public double loadFactor() {
+        return (double) size / buckets.length;
+    }
+
+    public boolean shouldGrow(int projectedSize) {
+        return ((double) projectedSize / buckets.length) > maxLoadFactor;
+    }
+
+    public void growWindowIndex() {
+        int newDimension = dimension + 1;
+        int newCapacity = 1 << newDimension;
+        Entry[] nextBuckets = new Entry[newCapacity];
+        for (Entry head : buckets) {
+            Entry cur = head;
+            while (cur != null) {
+                Entry next = cur.next;
+                int idx = indexFor(cur.key, newCapacity);
+                cur.next = nextBuckets[idx];
+                nextBuckets[idx] = cur;
+                cur = next;
+            }
+        }
+        buckets = nextBuckets;
+        dimension = newDimension;
+        resizeCount++;
     }
 
     private static int indexFor(String key, int capacity) {
