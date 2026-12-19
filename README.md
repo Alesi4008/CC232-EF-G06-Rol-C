@@ -24,5 +24,6 @@ Este módulo cubre la priorización de regiones débiles, el índice de consulta
 ## Compilación y ejecución
 
 ```bash
+bash run.sh
 bash test.sh
 ```
